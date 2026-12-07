@@ -44,9 +44,9 @@ threshold 0.55를 공식 절차로 선택했다는 사실은 test GT를 이용�
 2. **§3.4.1 및 Table 9:** baseline 이름을 `HED-ODS reference (τ = 0.55; test-set benchmark)`처럼 분명히 한다. 표 주석에서 custom boundary F1과 IoU는 프로젝트 metric이며 official BSDS F와 다르다고 밝힌다.
 3. **Table 10:** paired 비교에도 같은 threshold-0.55의 이미지별 baseline 행을 사용한다. 현재 저장소의 기본 ODS 행은 threshold 0.5이므로 그대로 사용하지 않는다.
 4. **Table 11:** caption에서 threshold 0.55가 test-GT 기준 benchmark reference임을 유지한다.
-5. **Table 12 및 Table 14:** 논문 표기는 threshold 0.55인데 timing report와 benchmark 코드는 validation-selected threshold 0.5를 사용한다. threshold-0.55 latency를 다시 측정하거나, 기존 시간은 threshold 0.5 측정이라고 표기한다.
+5. **Table 12 및 Table 14:** Table 14의 end-to-end 지연은 threshold 0.55로 통합 재측정했고, 결과와 측정 범위는 `runs/inference_timing_seed486/cost_report_ko.md`에 기록했다. 기존 후처리 단독 보고서와 `benchmark_inference.py`는 여전히 threshold 0.5를 사용하므로 이를 Table 14의 end-to-end 시간과 혼용하지 않는다. Table 12는 해당 표의 측정 범위와 threshold를 별도로 확인한다.
 
-현재 비용 측정 스크립트는 `ods_threshold.json`에서 threshold를 읽는다. 기존 validation baseline 설정을 덮어쓰지 않도록, benchmark에 `--ods-threshold`와 별도 output directory 옵션을 두고 threshold 0.55 측정을 별도로 저장하는 것이 안전하다. 재측정하지 않는다면 Table 12의 threshold 표기를 0.5 기준으로 수정하고 Table 9의 accuracy baseline과 다르다는 점을 설명한다.
+`benchmark_end_to_end.py`는 Table 14용으로 threshold 0.55를 사용하고, 기존 후처리 단독 결과와 분리된 CSV/JSON을 생성한다. Table 12를 재현할 때는 그 표가 요구하는 범위와 threshold를 먼저 확인하고 별도로 측정한다.
 
 ## 2. Table 10 paired 검정
 

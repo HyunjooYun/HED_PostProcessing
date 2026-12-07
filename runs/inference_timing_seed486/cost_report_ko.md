@@ -56,11 +56,35 @@
 & .\.venv\Scripts\python.exe .\runs\inference_timing_seed486\benchmark_inference.py
 ```
 
-## 논문 표기 예시
+## 후처리 단독 논문 표기 예시
 
 > HED score map에 대한 이미지당 후처리 시간은 test 이미지 200장 각각을 5회 측정한 후 이미지별 평균을 구하여 산출하였다. CPU 환경에서 HED-ODS, HED-Otsu, DQN, PPO의 평균 ± 이미지 간 표준편차는 각각 0.093 ± 0.008, 0.966 ± 0.079, 220.355 ± 2.907, 223.948 ± 2.555 ms였다. HED 네트워크 추론과 파일 입출력은 제외하였다.
 
-## HED 예측 포함 지연 시간: 제공받은 벤치마크
+## 이미지 입력부터 최종 edge map까지 통합 측정
+
+- 측정일: 2026-12-08.
+- 측정 방식: HED 추론과 후처리를 같은 프로세스와 같은 시간 구간에서 측정했다. test 이미지 200장에 대해 방법별 5장 워밍업 후 5회 반복했다. 각 반복에서 입력 JPEG 읽기, HED Caffe 추론, HED score map의 8-bit 변환, 해당 방법의 후처리 및 최종 binary map 생성까지 포함한다. 모델 로딩, 결과 저장, GT 평가와 ODS threshold 탐색은 제외했다.
+
+| 방법 | 평균 ± 이미지 간 표준편차 (ms/이미지) |
+|---|---:|
+| HED-ODS (threshold 0.55) | 197.565 ± 2.519 |
+| HED-Otsu | 200.228 ± 2.320 |
+| DQN | 424.841 ± 3.554 |
+| PPO | 426.771 ± 3.023 |
+
+표준편차는 이미지마다 5회 실행 시간을 평균한 200개 값의 모집단 표준편차(`ddof=0`)다. DQN과 PPO는 seed 486의 final checkpoint를 사용했고, 각 이미지에서 30 step을 수행했다. 측정된 HED 출력은 기존 `inputs/HED_map/test`의 map과 8-bit intensity 기준 최대 1단계 차이였으며, 반복 간 출력도 동일했다. 따라서 cached HED map으로 학습한 정책과 같은 입력 표현을 사용하도록 8-bit 변환을 포함했다.
+
+- HED 구현은 인접한 `HED` 프로젝트의 `HED/src/hed_edge_detection/caffe_backend.py`이며, 모델은 `HED/checkpoints/deploy.prototxt`와 `HED/checkpoints/hed_pretrained_bsds.caffemodel`이다. 이 외부 파일들은 현재 저장소에 포함되지 않았다. checkpoint SHA-256: `4b6937684bce9be1ef5163c78ec812dff9a23653bfbb451925210a64ecfaaac7`.
+- 환경: Intel Core i9-14900K CPU, Windows 11, Python 3.14.1, OpenCV 4.13.0 (32 threads), PyTorch 2.11.0+cpu (intra-op/inter-op 각 1 thread), Stable-Baselines3 2.8.0.
+- 재현 코드: [benchmark_end_to_end.py](../../scripts/benchmark_end_to_end.py). 이 스크립트는 저장소와 같은 상위 폴더에 `HED` 프로젝트 및 위 모델 파일이 있어야 실행할 수 있다. 원시 측정값은 [end_to_end_timings.csv](./end_to_end_timings.csv), 요약은 [end_to_end_summary.json](./end_to_end_summary.json)에 저장했다.
+
+### Table 14 본문 표기 권장안
+
+> To assess the system-level computational overhead of the proposed framework, we directly measured end-to-end inference latency from reading each input image through HED inference and method-specific processing to the final binary edge map. Across 200 test images, after five warm-up images per method and five repeated runs, the mean latency (± image-level standard deviation) was 197.565 ± 2.519 ms for HED-ODS (τ = 0.55), 200.228 ± 2.320 ms for HED-Otsu, 424.841 ± 3.554 ms for DQN, and 426.771 ± 3.023 ms for PPO. Relative to HED-ODS, DQN and PPO required approximately 2.15× and 2.16× the total latency, adding 227.276 and 229.206 ms per image, respectively. Because image reading and HED inference were included for all methods, the latency differences primarily reflect method-specific processing, including the 30-step policy rollout for the RL methods. Model loading, output saving, ground-truth evaluation, and offline ODS threshold selection were excluded.
+
+> *Note: Latency was measured end to end; image loading is included, while model loading and output saving are excluded.*
+
+## HED 예측 포함 지연 시간: 제공받은 별도 벤치마크
 
 다음은 사용자가 제공한 별도 벤치마크 결과이며, 이 저장소에서 독립적으로 재측정한 값은 아니다.
 
@@ -75,8 +99,8 @@
 - `infer`에는 이미지 패딩·입력 변환, HED 순전파, 출력 크기 보정과 후처리가 포함된다. 따라서 370.4 ms는 순전파 연산만의 시간이 아니다.
 - 입력 파일 읽기 시간은 별도로 더해 372.4 ms를 산출했다. 이 값은 **이미지 읽기부터 HED 출력까지**의 지연 시간이며, 위 표의 ODS·Otsu·DQN·PPO 후처리 시간은 포함하지 않는다.
 - 제공된 측정 환경: 프로젝트 가상환경의 OpenCV 4.8.1, OpenCV 스레드 32개, CUDA backend 미지정. 패딩은 1.5배 확대, 최소 여백 30 px로 설정되었다.
-- 제공된 코드 참조는 `hed_inference.py`의 23–24행과 71행이다. 해당 파일과 `inputs_old/test`는 현재 저장소에서 확인되지 않았으므로 코드, 데이터 및 기존 HED 맵과의 동일성은 독립적으로 검증하지 못했다.
-- 위 후처리 벤치마크는 별도 환경·절차로 실행되었고 입력 읽기를 제외하므로, 두 결과를 단순 합산한 값을 네 방법의 실측 end-to-end 지연 시간이나 표준편차로 보고하지 않는다. HED 출력부터 각 방법의 최종 출력까지 함께 측정해야 한다.
+- 제공된 코드 참조는 인접한 `EdgeDetection/src/hed_rl/pipeline/hed_inference.py`의 23–24행과 71행에서 확인했다. 다만 `inputs_old/test`는 현재 작업공간에서 찾지 못해 제공된 370.4/372.4 ms 결과를 동일한 데이터로 재현하지는 못했다. 해당 코드는 1.5배 padding 경로이며 위 통합 측정에 사용한 무패딩 경로와 다르다.
+- 이 별도 HED 측정값은 1.5배 padding을 적용하고 다른 입력 경로에서 실행했으므로, 위 통합 측정에 더하거나 Table 14의 값으로 사용하지 않는다.
 
 ## 시드별 학습 시간: 기존 로그 기반 근사치
 

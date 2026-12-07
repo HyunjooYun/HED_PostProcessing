@@ -1,0 +1,80 @@
+{
+  "scope": "Input image file read, HED Caffe inference, HED score-map conversion to 8-bit confidence, and method-specific post-processing to a binary map. Excludes model loading, output saving, and GT evaluation.",
+  "dataset": "inputs/images/test",
+  "sample_count": 200,
+  "repeats": 5,
+  "warmup_images_per_method": 5,
+  "method_order": "rotated per image and repeat",
+  "device": "CPU",
+  "opencv_threads": 32,
+  "torch_threads": 1,
+  "torch_interop_threads": 1,
+  "python": "3.14.1 (tags/v3.14.1:57e0d17, Dec  2 2025, 14:05:07) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.22631-SP0",
+  "opencv": "4.13.0",
+  "torch": "2.11.0+cpu",
+  "numpy": "2.4.4",
+  "pillow": "12.2.0",
+  "stable_baselines3": "2.8.0",
+  "hed_backend": "C:\\02_Sogang\\25_02 ReinforceLearning\\HED\\src\\hed_edge_detection\\caffe_backend.py",
+  "hed_prototxt": "C:\\02_Sogang\\25_02 ReinforceLearning\\HED\\checkpoints\\deploy.prototxt",
+  "hed_caffemodel": "C:\\02_Sogang\\25_02 ReinforceLearning\\HED\\checkpoints\\hed_pretrained_bsds.caffemodel",
+  "hed_caffemodel_sha256": "4b6937684bce9be1ef5163c78ec812dff9a23653bfbb451925210a64ecfaaac7",
+  "checkpoints": {
+    "DQN": "runs\\dqn_seed486_sqrt8\\dqn_final.zip",
+    "PPO": "runs\\ppo_seed486_sqrt8\\ppo_final.zip"
+  },
+  "ods_threshold": 0.55,
+  "hed_map_validation": "All generated HED maps match the cached 8-bit maps within 1 intensity level; all repeated HED outputs are identical.",
+  "policy_validation": "DQN and PPO each execute exactly 30 steps per image; repeated outputs are identical.",
+  "results_ms": {
+    "HED-ODS": {
+      "mean": 197.5647548,
+      "image_std_population_ddof_0": 2.519489255930449,
+      "repeat_means": [
+        191.10088299999998,
+        198.3920485,
+        199.991226,
+        198.5604165,
+        199.77920000000003
+      ],
+      "repeat_mean_std_population_ddof_0": 3.2939012056215256
+    },
+    "HED-Otsu": {
+      "mean": 200.22837500000003,
+      "image_std_population_ddof_0": 2.32023007133323,
+      "repeat_means": [
+        192.683642,
+        202.0918875,
+        202.64921649999997,
+        201.51472350000003,
+        202.20240550000003
+      ],
+      "repeat_mean_std_population_ddof_0": 3.7896606002503757
+    },
+    "DQN": {
+      "mean": 424.84095740000004,
+      "image_std_population_ddof_0": 3.554113101858918,
+      "repeat_means": [
+        418.2569375,
+        429.6558915,
+        428.130164,
+        423.65711899999997,
+        424.50467499999996
+      ],
+      "repeat_mean_std_population_ddof_0": 3.9715575709861426
+    },
+    "PPO": {
+      "mean": 426.7707522,
+      "image_std_population_ddof_0": 3.022981379422501,
+      "repeat_means": [
+        419.7708165,
+        431.77710950000005,
+        429.04224600000003,
+        426.269751,
+        426.993838
+      ],
+      "repeat_mean_std_population_ddof_0": 3.9880613530736877
+    }
+  }
+}
