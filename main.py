@@ -1,13 +1,18 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
+import time
 from pathlib import Path
 
-from hed_rl.config import ExperimentConfig, ParameterState, PostProcessConfig
+import numpy as np
+
+from hed_rl.config import ABLATION_PROFILES, ExperimentConfig, ParameterState, PostProcessConfig
 from hed_rl.data import DatasetIndex, InferenceDatasetIndex
 from hed_rl.evaluation import evaluate_fixed_threshold, evaluate_saved_outputs, summarize_offline_rows, summarize_rows
-from hed_rl.inference import export_policy_samples, load_model, run_policy_inference, save_inference_outputs
+from hed_rl.inference import export_policy_samples, load_model_with_profile, run_policy_inference, save_inference_outputs
+from hed_rl.manifest import peak_memory_mb, read_manifest, update_manifest
 from hed_rl.ois import export_ois_binary_maps, summarize_ois_thresholds, write_ois_thresholds_csv
 from hed_rl.ods import build_threshold_grid, export_ods_binary_maps, select_ods_threshold, write_export_manifest, write_ods_sweep_csv
 from hed_rl.otsu import export_otsu_binary_maps, summarize_otsu_thresholds, write_otsu_thresholds_csv
@@ -32,22 +37,30 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--timesteps", type=int, default=200_000)
     train.add_argument("--run-name", default=None)
     train.add_argument("--seed", type=int, default=42)
+    train.add_argument("--ablation-profile", default="full", choices=sorted(ABLATION_PROFILES))
+    train.add_argument("--runs-dir", default=None, help="Root for run folders (default: <project>/runs)")
+    train.add_argument("--torch-threads", type=int, default=None, help="Limit PyTorch CPU threads (useful for parallel runs)")
+
+    def add_model_source(command: argparse.ArgumentParser) -> None:
+        command.add_argument("--model-path", default=None)
+        command.add_argument("--run-dir", default=None, help="Run folder with run_manifest.json; selects the checkpoint and default output folders")
+        command.add_argument("--checkpoint", default="best", choices=["best", "final"], help="Checkpoint to use with --run-dir")
+        command.add_argument("--ablation-profile", default=None, choices=sorted(ABLATION_PROFILES), help="Only needed for models without a manifest")
+        command.add_argument("--split", default="test", choices=["train", "val", "test"])
+        command.add_argument("--output-dir", default=None)
 
     evaluate = subparsers.add_parser(
         "evaluate-model",
         help="GT-free inference followed by offline GT evaluation of a trained DQN or PPO model",
     )
-    evaluate.add_argument("--model-path", required=True)
-    evaluate.add_argument("--split", default="test", choices=["train", "val", "test"])
-    evaluate.add_argument("--output-dir", required=True)
+    add_model_source(evaluate)
 
     infer = subparsers.add_parser("infer-model", help="GT-free inference: saves final edge maps and parameter trajectories")
-    infer.add_argument("--model-path", required=True)
-    infer.add_argument("--split", default="test", choices=["train", "val", "test"])
-    infer.add_argument("--output-dir", required=True)
+    add_model_source(infer)
 
     eval_outputs = subparsers.add_parser("evaluate-outputs", help="Offline GT evaluation of saved inference outputs")
-    eval_outputs.add_argument("--inference-dir", required=True)
+    eval_outputs.add_argument("--inference-dir", default=None)
+    eval_outputs.add_argument("--run-dir", default=None)
     eval_outputs.add_argument("--split", default="test", choices=["train", "val", "test"])
     eval_outputs.add_argument("--output-dir", default=None)
 
@@ -104,9 +117,19 @@ def run_baseline(args: argparse.Namespace) -> None:
 
 
 def run_training(args: argparse.Namespace) -> None:
-    config = ExperimentConfig(train_timesteps=args.timesteps, seed=args.seed)
+    config_kwargs = {"train_timesteps": args.timesteps, "seed": args.seed}
+    if args.runs_dir:
+        config_kwargs["runs_dir"] = Path(args.runs_dir)
+    config = ExperimentConfig(**config_kwargs)
     run_name = args.run_name or f"{args.algorithm}_{args.timesteps}"
-    run_dir = train_model(args.algorithm, config, PostProcessConfig(), run_name)
+    run_dir = train_model(
+        args.algorithm,
+        config,
+        PostProcessConfig(),
+        run_name,
+        ablation=args.ablation_profile,
+        torch_threads=args.torch_threads,
+    )
     print(run_dir)
 
 
@@ -251,31 +274,105 @@ def run_export_otsu_binary(args: argparse.Namespace) -> None:
     print(json.dumps(export_payload, indent=2))
 
 
-def run_infer_model(args: argparse.Namespace) -> None:
+def _resolve_model_source(args: argparse.Namespace) -> tuple[Path, Path, Path | None]:
+    """Return (model_path, inference_output_dir, run_dir)."""
+    if args.run_dir:
+        run_dir = Path(args.run_dir)
+        manifest = read_manifest(run_dir)
+        if manifest.get("status") not in ("trained", "evaluated"):
+            raise RuntimeError(f"Run {run_dir} has status '{manifest.get('status')}'; training did not finish")
+        model_path = run_dir / "best_model" / "best_model.zip" if args.checkpoint == "best" else run_dir / "final_model.zip"
+        output_dir = Path(args.output_dir) if args.output_dir else run_dir / f"infer_{args.split}"
+        return model_path, output_dir, run_dir
+    if not args.model_path or not args.output_dir:
+        raise SystemExit("Provide --run-dir, or both --model-path and --output-dir")
+    return Path(args.model_path), Path(args.output_dir), None
+
+
+def run_infer_model(args: argparse.Namespace) -> dict[str, object]:
     config = ExperimentConfig()
+    model_path, output_dir, run_dir = _resolve_model_source(args)
     dataset = InferenceDatasetIndex(config.inputs_dir, args.split)
-    model = load_model(Path(args.model_path))
-    results = run_policy_inference(model, dataset, PostProcessConfig(), progress_every=10)
-    save_inference_outputs(results, Path(args.output_dir))
-    print(f"Saved {len(results)} GT-free outputs to {args.output_dir}")
+    model, spec, manifest = load_model_with_profile(model_path, args.ablation_profile)
+    started = time.perf_counter()
+    results = run_policy_inference(model, dataset, PostProcessConfig(), progress_every=10, ablation=spec)
+    wall_seconds = time.perf_counter() - started
+    metadata: dict[str, object] = {
+        "profile": spec.name,
+        "active_actions": list(spec.active_actions),
+        "model_path": str(model_path),
+        "checkpoint": args.checkpoint if run_dir is not None else None,
+        "split": args.split,
+        "algorithm": manifest["algorithm"] if manifest else None,
+        "seed": manifest["seed"] if manifest else None,
+        "wall_seconds": wall_seconds,
+        "peak_memory_mb": peak_memory_mb(),
+    }
+    save_inference_outputs(results, output_dir, metadata)
+    print(f"Saved {len(results)} GT-free outputs to {output_dir}")
+    args.inference_dir = str(output_dir)
+    args.resolved_run_dir = run_dir
+    return metadata
+
+
+def _efficiency_summary(inference_dir: Path, metadata: dict[str, object]) -> dict[str, float | None]:
+    timings_path = inference_dir / "timings.csv"
+    if not timings_path.exists():
+        return {}
+    rows = list(csv.DictReader(timings_path.open(encoding="utf-8")))
+    loop_ms = np.asarray([float(row["loop_ms"]) for row in rows])
+    postprocess_ms = np.asarray([float(row["postprocess_ms"]) for row in rows])
+    return {
+        "loop_ms_per_image_mean": float(loop_ms.mean()),
+        "loop_ms_per_image_std": float(loop_ms.std()),
+        "postprocess_ms_per_image_mean": float(postprocess_ms.mean()),
+        "postprocess_ms_per_image_std": float(postprocess_ms.std()),
+        "throughput_images_per_second": float(1000.0 / loop_ms.mean()),
+        "peak_memory_mb": metadata.get("peak_memory_mb"),  # type: ignore[dict-item]
+    }
 
 
 def run_evaluate_outputs(args: argparse.Namespace) -> None:
     config = ExperimentConfig()
-    inference_dir = Path(args.inference_dir)
-    output_dir = Path(args.output_dir) if args.output_dir else inference_dir
+    run_dir = getattr(args, "resolved_run_dir", None) or (Path(args.run_dir) if getattr(args, "run_dir", None) else None)
+    if args.inference_dir:
+        inference_dir = Path(args.inference_dir)
+    elif run_dir is not None:
+        inference_dir = run_dir / f"infer_{args.split}"
+    else:
+        raise SystemExit("Provide --inference-dir or --run-dir")
+    eval_output = args.output_dir
+    if run_dir is not None and not eval_output:
+        eval_output = str(run_dir / f"eval_{args.split}")
+    output_dir = Path(eval_output) if eval_output else inference_dir
     rows = evaluate_saved_outputs(inference_dir, config.inputs_dir, args.split)
     summary = summarize_offline_rows(rows)
     output_dir.mkdir(parents=True, exist_ok=True)
     write_offline_rows_csv(rows, output_dir / f"{args.split}_rows.csv")
     write_summary_plot(summary, output_dir / f"{args.split}_summary.png", title=f"Policy evaluation {args.split}")
-    (output_dir / f"{args.split}_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(json.dumps(summary, indent=2))
+    payload: dict[str, object] = dict(summary)
+    if run_dir is not None:
+        manifest = read_manifest(run_dir)
+        inference_meta = json.loads((inference_dir / "inference_manifest.json").read_text(encoding="utf-8"))
+        checkpoint = inference_meta.get("checkpoint")
+        best = manifest.get("best_checkpoint") or {}
+        payload["meta"] = {
+            "profile": manifest["profile"]["name"],  # type: ignore[index]
+            "algorithm": manifest["algorithm"],
+            "seed": manifest["seed"],
+            "split": args.split,
+            "checkpoint": checkpoint,
+            "checkpoint_timestep": best.get("timestep") if checkpoint == "best" else manifest.get("actual_timesteps"),  # type: ignore[union-attr]
+            "actual_timesteps": manifest.get("actual_timesteps"),
+        }
+        payload["efficiency"] = _efficiency_summary(inference_dir, inference_meta)
+        update_manifest(run_dir, status="evaluated", evaluated_split=args.split)
+    (output_dir / f"{args.split}_summary.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    print(json.dumps(payload, indent=2))
 
 
 def run_evaluate_model(args: argparse.Namespace) -> None:
     run_infer_model(args)
-    args.inference_dir = args.output_dir
     run_evaluate_outputs(args)
 
 

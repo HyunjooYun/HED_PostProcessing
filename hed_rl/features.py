@@ -2,10 +2,16 @@ from __future__ import annotations
 
 import numpy as np
 
-from .config import ParameterState
+from .config import FULL_PROFILE, AblationSpec, ParameterState
 
 
-def compute_observation_features(hed_map: np.ndarray, processed: np.ndarray, params: ParameterState, step_ratio: float) -> np.ndarray:
+def compute_observation_features(
+    hed_map: np.ndarray,
+    processed: np.ndarray,
+    params: ParameterState,
+    step_ratio: float,
+    spec: AblationSpec = FULL_PROFILE,
+) -> np.ndarray:
     edge_density = float(processed.mean())
     hed_density = float(hed_map.mean())
     continuity_horizontal = float(np.mean(np.abs(np.diff(processed, axis=1)) < 0.5))
@@ -20,6 +26,7 @@ def compute_observation_features(hed_map: np.ndarray, processed: np.ndarray, par
         ],
         dtype=np.float32,
     )
+    normalized_params = normalized_params * np.asarray(spec.active_params, dtype=np.float32)
     image_stats = np.array(
         [
             hed_density,

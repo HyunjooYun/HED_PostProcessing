@@ -23,7 +23,7 @@ TRAINING_PLOT_METRICS = [
     "episode_length_std",
     "train_loss",
 ]
-EVAL_PLOT_METRICS = ["reward_mean", "reward_std", "reward_max"]
+EVAL_PLOT_METRICS = ["reward_mean", "reward_std", "reward_max", "val_bf1_mean", "val_bf1_std", "val_bf1_max"]
 
 
 def _get_algorithm_color(algorithm: str | None) -> str:
@@ -280,6 +280,8 @@ def write_training_plots(records: list[dict[str, float | str]], output_dir: Path
 def write_eval_plots(records: list[dict[str, float | str]], output_dir: Path) -> list[Path]:
     generated_paths: list[Path] = []
     for metric_name in EVAL_PLOT_METRICS:
+        if not any(metric_name in record for record in records):
+            continue
         output_path = output_dir / f"eval_compare_{metric_name}.png"
         write_compare_metric_plot(records, metric_name, output_path, title=f"Eval {metric_name}")
         generated_paths.append(output_path)

@@ -6,10 +6,10 @@ from pathlib import Path
 
 import numpy as np
 
-from .config import ParameterState, PostProcessConfig
-from .data import DatasetIndex, load_gt_map, load_image
+from .config import FULL_PROFILE, AblationSpec, ParameterState, PostProcessConfig
+from .data import DatasetIndex, InferenceDatasetIndex, InferenceSample, load_gt_map, load_image
 from .env import HEDEdgeEnv
-from .inference import load_model
+from .inference import load_model_with_profile, run_policy_inference
 from .metrics import boundary_f1_score, iou_score, precision_recall_f1
 from .postprocess import run_postprocess
 
@@ -231,8 +231,9 @@ def evaluate_policy_dataset(
     postprocess_config,
     progress_every: int | None = None,
     progress_label: str | None = None,
+    ablation: AblationSpec = FULL_PROFILE,
 ) -> list[PolicyEvaluationRow]:
-    env = HEDEdgeEnv(dataset, postprocess_config, cycle_images=False)
+    env = HEDEdgeEnv(dataset, postprocess_config, cycle_images=False, ablation=ablation)
     return evaluate_policy_episodes(
         model,
         env,
@@ -248,7 +249,7 @@ def evaluate_policy_model(
     postprocess_config,
     progress_every: int | None = None,
 ) -> list[PolicyEvaluationRow]:
-    model = load_model(model_path)
+    model, ablation, _ = load_model_with_profile(Path(model_path))
     progress_label = Path(model_path).stem
     return evaluate_policy_dataset(
         model,
@@ -256,7 +257,58 @@ def evaluate_policy_model(
         postprocess_config,
         progress_every=progress_every,
         progress_label=progress_label,
+        ablation=ablation,
     )
+
+
+class _CachedInferenceDataset:
+    def __init__(self, samples: list[InferenceSample]):
+        self.samples = samples
+
+    def __len__(self) -> int:
+        return len(self.samples)
+
+    def __getitem__(self, index: int) -> InferenceSample:
+        return self.samples[index]
+
+
+class FixedStepValidator:
+    """Validation with the exact GT-free fixed-step rollout used at test time.
+
+    The policy rolls out for ``max_episode_steps`` steps without GT or early termination;
+    GT is only used afterwards to score the final edge map.
+    """
+
+    def __init__(self, inputs_dir: Path, split: str, postprocess_config: PostProcessConfig, ablation: AblationSpec):
+        inference_dataset = InferenceDatasetIndex(inputs_dir, split)
+        self.samples = [inference_dataset[index] for index in range(len(inference_dataset))]
+        self.targets = {sample.sample_id: load_gt_map(inputs_dir, split, sample.sample_id) for sample in self.samples}
+        self.postprocess_config = postprocess_config
+        self.ablation = ablation
+
+    def __len__(self) -> int:
+        return len(self.samples)
+
+    def evaluate(self, model) -> dict[str, float]:
+        results = run_policy_inference(
+            model, _CachedInferenceDataset(self.samples), self.postprocess_config, ablation=self.ablation
+        )
+        boundary_f1 = []
+        iou = []
+        f1 = []
+        for result in results:
+            target = self.targets[result.sample_id]
+            boundary_f1.append(boundary_f1_score(result.processed, target, tolerance=self.postprocess_config.boundary_tolerance)[2])
+            iou.append(iou_score(result.processed, target))
+            f1.append(precision_recall_f1(result.processed, target)[2])
+        bf1 = np.asarray(boundary_f1, dtype=np.float64)
+        return {
+            "val_bf1_mean": float(bf1.mean()),
+            "val_bf1_std": float(bf1.std()),
+            "val_bf1_max": float(bf1.max()),
+            "val_iou_mean": float(np.mean(iou)),
+            "val_f1_mean": float(np.mean(f1)),
+        }
 
 
 def summarize_policy_rows(rows: list[PolicyEvaluationRow]) -> dict[str, float]:

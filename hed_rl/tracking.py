@@ -7,10 +7,9 @@ import torch as th
 from stable_baselines3 import DQN, PPO
 from stable_baselines3.common.callbacks import BaseCallback
 
-from .config import ExperimentConfig, PostProcessConfig
-from .data import DatasetIndex
-from .env import HEDEdgeEnv
-from .evaluation import evaluate_policy_episodes, summarize_policy_rows
+from .config import FULL_PROFILE, AblationSpec, ExperimentConfig, PostProcessConfig
+from .evaluation import FixedStepValidator
+from .manifest import atomic_write_json
 from .reporting import write_metric_records_csv
 
 
@@ -147,6 +146,8 @@ class PPOStabilityCallback(BaseCallback):
 
 
 class EvaluationTraceCallback(BaseCallback):
+    """Validate on a fixed GT-free rollout and keep the checkpoint with the best final boundary-aware F1."""
+
     def __init__(
         self,
         algorithm: str,
@@ -155,6 +156,7 @@ class EvaluationTraceCallback(BaseCallback):
         run_dir: Path,
         log_interval: int = 1_000,
         output_path: Path | None = None,
+        ablation: AblationSpec = FULL_PROFILE,
     ):
         super().__init__()
         self.algorithm = algorithm
@@ -165,38 +167,29 @@ class EvaluationTraceCallback(BaseCallback):
         self.output_path = output_path
         self.next_log_step = log_interval
         self.records: list[dict[str, float | str]] = []
-        self.best_reward_mean = float("-inf")
-        self.eval_dataset = DatasetIndex(config.inputs_dir, "val")
-        self.eval_env = HEDEdgeEnv(self.eval_dataset, postprocess_config, cycle_images=False)
-
-    def _evaluate_model(self) -> dict[str, float]:
-        episodes = min(self.config.eval_episodes, len(self.eval_dataset))
-        rows = evaluate_policy_episodes(self.model, self.eval_env, episodes)
-        return summarize_policy_rows(rows)
+        self.best_score = float("-inf")
+        self.best_timestep: int | None = None
+        self.validator = FixedStepValidator(config.inputs_dir, "val", postprocess_config, ablation)
 
     def _on_step(self) -> bool:
         while self.num_timesteps >= self.next_log_step:
-            summary = self._evaluate_model()
-            reward_mean = float(summary.get("reward_mean", float("nan")))
-            reward_std = float(summary.get("reward_std", float("nan")))
-            reward_max = float(summary.get("reward_max", float("nan")))
-            self.records.append(
-                {
-                    "timestep": float(self.next_log_step),
-                    "algorithm": self.algorithm,
-                    "reward_mean": reward_mean,
-                    "reward_std": reward_std,
-                    "reward_max": reward_max,
-                }
-            )
+            summary = self.validator.evaluate(self.model)
+            score = summary["val_bf1_mean"]
+            self.records.append({"timestep": float(self.next_log_step), "algorithm": self.algorithm, **summary})
             if self.output_path is not None:
                 write_metric_records_csv(self.records, self.output_path)
 
-            if reward_mean > self.best_reward_mean:
-                self.best_reward_mean = reward_mean
+            # Strict improvement only, so ties keep the earlier checkpoint.
+            if score > self.best_score:
+                self.best_score = score
+                self.best_timestep = int(self.num_timesteps)
                 best_model_dir = self.run_dir / "best_model"
                 best_model_dir.mkdir(parents=True, exist_ok=True)
                 self.model.save(str(best_model_dir / "best_model"))
+                atomic_write_json(
+                    best_model_dir / "best_info.json",
+                    {"timestep": self.best_timestep, "val_bf1_mean": self.best_score},
+                )
 
             self.next_log_step += self.log_interval
         return True

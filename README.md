@@ -114,6 +114,27 @@ Launch TensorBoard:
 & ".venv/Scripts/python.exe" -m tensorboard.main --logdir runs
 ```
 
+## Post-processing ablation study
+
+Profiles (`hed_rl/config.py`): `full` (9 actions), `threshold_only` (3), `no_blur` (7), `no_morphology` (7), `no_nms` (7). A bypassed stage is skipped in the pipeline and its increase/decrease actions are removed from the action space; the observation stays 10-dimensional with the bypassed parameter coordinates set to 0.
+
+During training, the best checkpoint is chosen by the validation final boundary-aware F1 mean of a fixed GT-free 30-step rollout (the same procedure as test inference); ties keep the earlier checkpoint. Each run writes `run_manifest.json` (profile, actions, seed, requested/actual timesteps, checkpoint, package versions, git commit).
+
+```powershell
+# single run: runs/ablation/no_blur/dqn/seed_42/
+& ".venv/Scripts/python.exe" .\main.py train --algorithm dqn --ablation-profile no_blur --timesteps 200000 --seed 42 --runs-dir runs\ablation --run-name no_blur/dqn/seed_42
+# GT-free inference (infer_test/) + offline evaluation (eval_test/) with the validation-selected checkpoint; profile comes from the manifest
+& ".venv/Scripts/python.exe" .\main.py evaluate-model --run-dir runs\ablation\no_blur\dqn\seed_42
+# whole queue (training in parallel, evaluation serial so latency numbers are not distorted); --resume skips finished runs
+& ".venv/Scripts/python.exe" .\scripts\run_ablation.py --workers 8 --resume
+# tables, figures, paired tests vs. Full and the Korean report in runs/ablation/report/
+& ".venv/Scripts/python.exe" .\scripts\summarize_ablation.py --runs-dir runs\ablation
+# unit tests
+& ".venv/Scripts/python.exe" -m pytest tests
+```
+
+Models trained before the ablation support have no manifest and are treated as the `full` profile.
+
 ## Verified smoke tests
 
 - Baseline evaluation on `val`
