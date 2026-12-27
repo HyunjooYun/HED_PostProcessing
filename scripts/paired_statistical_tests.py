@@ -18,7 +18,12 @@ SEED_SOURCES = {
     486: ("dqn_seed486_sqrt8/test_eval/test_rows.csv", "ppo_seed486_sqrt8/test_eval/test_rows.csv"),
     999: ("dqn_seed999_sqrt8/test_policy_rows.csv", "ppo_seed999_sqrt8/test_policy_rows.csv"),
 }
-ODS_ROWS = "ods_binary_maps/test/rows.csv"
+# best_model rows for seed 486 (validation-selected checkpoint, same as the other seeds).
+SEED486_BEST_MODEL = (
+    "dqn_seed486_sqrt8/test_eval_best/test_rows.csv",
+    "ppo_seed486_sqrt8/test_eval_best/test_rows.csv",
+)
+ODS_ROWS = "paper_recheck/hed_ods055/test_rows.csv"  # HED at fixed threshold 0.55 (official BSDS ODS threshold)
 
 
 def load_rows(path: Path) -> pd.DataFrame:
@@ -76,14 +81,21 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, default=Path("runs/paired_stats"))
     parser.add_argument("--n-boot", type=int, default=10000)
     parser.add_argument("--random-seed", type=int, default=0)
+    parser.add_argument("--seed486-checkpoint", choices=["final", "best"], default="final")
+    parser.add_argument("--summary-csv", default="all_seed_test_summary.csv")
+    parser.add_argument("--ods-rows", default=ODS_ROWS, help="HED-ODS per-image rows, relative to --runs-dir")
     args = parser.parse_args()
 
+    sources = dict(SEED_SOURCES)
+    if args.seed486_checkpoint == "best":
+        sources[486] = SEED486_BEST_MODEL
+
     rng = np.random.default_rng(args.random_seed)
-    ods = load_rows(args.runs_dir / ODS_ROWS)
-    reported = pd.read_csv(args.runs_dir / "all_seed_test_summary.csv").set_index(["seed", "algorithm"])
+    ods = load_rows(args.runs_dir / args.ods_rows)
+    reported = pd.read_csv(args.runs_dir / args.summary_csv, dtype={"seed": str}).set_index(["seed", "algorithm"])
     results: list[dict[str, object]] = []
 
-    for seed, (dqn_path, ppo_path) in SEED_SOURCES.items():
+    for seed, (dqn_path, ppo_path) in sources.items():
         methods = {
             "HED-ODS": ods,
             "DQN": load_rows(args.runs_dir / dqn_path),

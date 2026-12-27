@@ -1,0 +1,64 @@
+{
+  "scope": "CPU post-processing inference from precomputed HED maps; excludes HED network inference and output saving.",
+  "dataset": "inputs test split",
+  "isolation": "One fresh process per method; DQN and PPO checkpoints loaded on CPU.",
+  "gpu_memory_interpretation": "Per-process GPU allocation. System-wide GPU usage is not attributed to these CPU inference runs.",
+  "results": [
+    {
+      "method": "HED-ODS",
+      "sample_count": 200,
+      "warmup_images": 5,
+      "rl_steps_per_image": null,
+      "device": "CPU",
+      "peak_process_working_set_mib": 749.51,
+      "peak_process_private_bytes_mib": 1495.76,
+      "inference_sampled_peak_working_set_mib": 749.51,
+      "inference_sampled_peak_private_bytes_mib": 1495.76,
+      "peak_gpu_memory_mib": 0.0,
+      "gpu_note": "Inference runs on CPU; no CUDA allocations are made by this process.",
+      "measurement_note": "Windows process peak working set/private bytes cover process startup, data/model loading, warmup, and inference. Inference sampled peaks are current memory snapshots taken after each image."
+    },
+    {
+      "method": "HED-Otsu",
+      "sample_count": 200,
+      "warmup_images": 5,
+      "rl_steps_per_image": null,
+      "device": "CPU",
+      "peak_process_working_set_mib": 752.35,
+      "peak_process_private_bytes_mib": 1498.45,
+      "inference_sampled_peak_working_set_mib": 752.35,
+      "inference_sampled_peak_private_bytes_mib": 1498.45,
+      "peak_gpu_memory_mib": 0.0,
+      "gpu_note": "Inference runs on CPU; no CUDA allocations are made by this process.",
+      "measurement_note": "Windows process peak working set/private bytes cover process startup, data/model loading, warmup, and inference. Inference sampled peaks are current memory snapshots taken after each image."
+    },
+    {
+      "method": "DQN",
+      "sample_count": 200,
+      "warmup_images": 5,
+      "rl_steps_per_image": 30,
+      "device": "CPU",
+      "peak_process_working_set_mib": 829.72,
+      "peak_process_private_bytes_mib": 1609.73,
+      "inference_sampled_peak_working_set_mib": 829.72,
+      "inference_sampled_peak_private_bytes_mib": 1609.73,
+      "peak_gpu_memory_mib": 0.0,
+      "gpu_note": "Inference runs on CPU; no CUDA allocations are made by this process.",
+      "measurement_note": "Windows process peak working set/private bytes cover process startup, data/model loading, warmup, and inference. Inference sampled peaks are current memory snapshots taken after each image."
+    },
+    {
+      "method": "PPO",
+      "sample_count": 200,
+      "warmup_images": 5,
+      "rl_steps_per_image": 30,
+      "device": "CPU",
+      "peak_process_working_set_mib": 831.49,
+      "peak_process_private_bytes_mib": 1609.67,
+      "inference_sampled_peak_working_set_mib": 831.49,
+      "inference_sampled_peak_private_bytes_mib": 1609.67,
+      "peak_gpu_memory_mib": 0.0,
+      "gpu_note": "Inference runs on CPU; no CUDA allocations are made by this process.",
+      "measurement_note": "Windows process peak working set/private bytes cover process startup, data/model loading, warmup, and inference. Inference sampled peaks are current memory snapshots taken after each image."
+    }
+  ]
+}

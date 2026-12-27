@@ -53,18 +53,18 @@ def build_method_rows(
     return [
         {
             "method": "HED ODS",
-            "role": "practical baseline",
-            "threshold_policy": "single dataset-level threshold",
-            "gt_at_test": "No",
+            "role": "benchmark reference",
+            "threshold_policy": "single dataset-level threshold (tau = 0.55)",
+            "gt_at_test": "Yes (threshold selection)",
             "boundary_f1_mean": float(ods_summary["boundary_f1_mean"]),
             "boundary_f1_std": "N/A",
             "iou_mean": float(ods_summary["iou_mean"]),
             "iou_std": "N/A",
-            "threshold_mean": float(ods_metadata["best_threshold"]),
+            "threshold_mean": float(ods_metadata.get("best_threshold", ods_metadata.get("threshold"))),
             "threshold_std": 0.0,
-            "threshold_min": float(ods_metadata["best_threshold"]),
-            "threshold_max": float(ods_metadata["best_threshold"]),
-            "notes": "Validation-selected single threshold applied to all test images",
+            "threshold_min": float(ods_metadata.get("best_threshold", ods_metadata.get("threshold"))),
+            "threshold_max": float(ods_metadata.get("best_threshold", ods_metadata.get("threshold"))),
+            "notes": "Official-BSDS-ODS threshold selected with test GT; test-set benchmark reference and not a validation-selected deployment threshold",
         },
         {
             "method": "HED OIS",
@@ -254,9 +254,9 @@ def write_parameter_markdown_table(path: Path, rows: list[dict[str, object]]) ->
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build a paper-ready ODS/OIS/DQN/PPO comparison table")
-    parser.add_argument("--ods-summary", default="runs/ods_binary_maps/test/summary.json")
-    parser.add_argument("--ods-metadata", default="runs/ods_binary_maps/ods_threshold.json")
-    parser.add_argument("--ods-rows", default="runs/ods_binary_maps/test/rows.csv")
+    parser.add_argument("--ods-summary", default="runs/paper_recheck/hed_ods055/test_summary.json")
+    parser.add_argument("--ods-metadata", default="runs/paper_recheck/hed_ods055/test_summary.json")
+    parser.add_argument("--ods-rows", default="runs/paper_recheck/hed_ods055/test_rows.csv")
     parser.add_argument("--ois-summary", default="runs/ois_binary_maps/test/summary.json")
     parser.add_argument("--ois-threshold-summary", default="runs/ois_binary_maps/test/threshold_summary.json")
     parser.add_argument("--ois-rows", default="runs/ois_binary_maps/test/ois_thresholds.csv")

@@ -44,9 +44,22 @@ threshold 0.55를 공식 절차로 선택했다는 사실은 test GT를 이용�
 2. **§3.4.1 및 Table 9:** baseline 이름을 `HED-ODS reference (τ = 0.55; test-set benchmark)`처럼 분명히 한다. 표 주석에서 custom boundary F1과 IoU는 프로젝트 metric이며 official BSDS F와 다르다고 밝힌다.
 3. **Table 10:** paired 비교에도 같은 threshold-0.55의 이미지별 baseline 행을 사용한다. 현재 저장소의 기본 ODS 행은 threshold 0.5이므로 그대로 사용하지 않는다.
 4. **Table 11:** caption에서 threshold 0.55가 test-GT 기준 benchmark reference임을 유지한다.
-5. **Table 12 및 Table 14:** Table 14의 end-to-end 지연은 threshold 0.55로 통합 재측정했고, 결과와 측정 범위는 `runs/inference_timing_seed486/cost_report_ko.md`에 기록했다. 기존 후처리 단독 보고서와 `benchmark_inference.py`는 여전히 threshold 0.5를 사용하므로 이를 Table 14의 end-to-end 시간과 혼용하지 않는다. Table 12는 해당 표의 측정 범위와 threshold를 별도로 확인한다.
+5. **Table 12 및 Table 14:** Table 14의 end-to-end 지연은 threshold 0.55로 통합 재측정했고, 결과와 측정 범위는 `runs/inference_timing_seed486/cost_report_ko.md`에 기록했다. 후처리 단독 지연(`benchmark_inference.py`)과 메모리(`benchmark_memory.py`)도 threshold 0.55 기준으로 갱신했다(2026-12-27 메모리 재측정, 보고서 표 갱신). 후처리 단독 시간과 end-to-end 시간은 측정 범위가 다르므로 서로 혼용하지 않는다.
 
-`benchmark_end_to_end.py`는 Table 14용으로 threshold 0.55를 사용하고, 기존 후처리 단독 결과와 분리된 CSV/JSON을 생성한다. Table 12를 재현할 때는 그 표가 요구하는 범위와 threshold를 먼저 확인하고 별도로 측정한다.
+`benchmark_end_to_end.py`는 Table 14용으로 threshold 0.55를 사용하고, 후처리 단독 결과와 분리된 CSV/JSON을 생성한다.
+
+### 0.55 통일 재계산 현황 (2026-12-27)
+
+| 산출물 | 상태 |
+| --- | --- |
+| `runs/paper_recheck/hed_ods055/` (test, τ = 0.55) | 생성. boundary F1 0.7541618, IoU 0.2704209 |
+| `scripts/paired_statistical_tests.py` / `runs/paired_stats/` | 기본 HED-ODS 입력을 위 행으로 교체(`--ods-rows`), 재계산 |
+| `runs/paper_compare/` 표 (method/table VI/test sample/parameter) | HED-ODS 값을 0.55 기준으로 갱신 |
+| `runs/inference_timing_seed486/` 후처리 지연 보고서, 메모리 | 0.55 기준 결과로 갱신 |
+| BIPED HED 기준선 `runs/paper_recheck/biped_hed_ods055/` | boundary F1 0.5669, IoU 0.1233 (τ = 0.5에서는 0.5803, 0.1208) |
+| Ablation 리포트의 HED-ODS 비교 | 0.55 기준으로 갱신 |
+
+BIPED에서는 HED 기준선이 τ = 0.55에서 DQN(0.5780)·PPO(0.5737)보다 boundary F1이 낮아져, τ = 0.5에서의 순위(HED 0.5803이 둘보다 높음)와 달라진다. IoU는 HED(0.1233)가 여전히 DQN(0.1192)·PPO(0.1196)보다 높다. `runs/biped_seed*_compare/`의 기존 폴더에는 τ = 0.5 HED 값이 그대로 남아 있으므로, BIPED 표에는 위 새 폴더의 값을 사용한다.
 
 ## 2. Table 10 paired 검정
 

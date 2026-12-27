@@ -27,6 +27,7 @@ from hed_rl.otsu import compute_otsu_threshold
 OUTPUT = ROOT / "runs" / "inference_timing_seed486"
 METHODS = ("HED-ODS", "HED-Otsu", "DQN", "PPO")
 REPEATS = 5
+ODS_THRESHOLD = 0.55
 
 
 def policy_run(model, env):
@@ -52,7 +53,7 @@ def main():
     if len(dataset) != 200:
         raise RuntimeError(f"Expected 200 test images, found {len(dataset)}")
     samples = [dataset[i] for i in range(len(dataset))]
-    threshold = json.loads((ROOT / "runs" / "ods_binary_maps" / "ods_threshold.json").read_text())["best_threshold"]
+    threshold = ODS_THRESHOLD
     models = {
         "DQN": DQN.load(str(ROOT / "runs" / "dqn_seed486_sqrt8" / "dqn_final.zip"), device="cpu"),
         "PPO": PPO.load(str(ROOT / "runs" / "ppo_seed486_sqrt8" / "ppo_final.zip"), device="cpu"),
@@ -91,16 +92,17 @@ def main():
                 print(f"Repeat {repeat + 1}/{REPEATS}: {index + 1}/200", flush=True)
 
     # Validate outside the timed region against the existing test results.
-    for method, suffix, folder in (
-        ("HED-ODS", "ods", "ods_binary_maps"),
-        ("HED-Otsu", "otsu", "otsu_binary_maps"),
-    ):
+    for method, suffix, folder in (("HED-Otsu", "otsu", "otsu_binary_maps"),):
         for sample, output in zip(samples, outputs[method]):
             path = ROOT / "runs" / folder / "test" / "maps" / f"{sample.sample_id}_{suffix}_binary.png"
             with Image.open(path) as image:
                 reference = np.asarray(image.convert("L")) > 0
             if not np.array_equal(output, reference):
                 raise RuntimeError(f"{method} output mismatch for {sample.sample_id}")
+    for sample, output in zip(samples, outputs["HED-ODS"]):
+        expected = binarize(sample.hed, threshold).astype(bool)
+        if not np.array_equal(output, expected):
+            raise RuntimeError(f"HED-ODS output mismatch at threshold {threshold}: {sample.sample_id}")
     for method in ("DQN", "PPO"):
         ref_path = ROOT / "runs" / f"{method.lower()}_seed486_sqrt8" / "test_eval" / "test_rows.csv"
         with ref_path.open(newline="", encoding="utf-8") as handle:

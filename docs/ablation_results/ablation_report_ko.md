@@ -60,12 +60,12 @@
 
 ### Full vs. HED-ODS (참고)
 
-Full이 HED-ODS를 능가하지 못하면 이 Ablation 결과를 baseline 우월성의 근거로 사용하지 않는다.
+HED-ODS는 고정 임계값 0.55(공식 BSDS ODS 임계값, test GT로 선택한 benchmark reference)로 HED를 이진화한 값이며 같은 boundary F1 지표로 평가했다. Full이 HED-ODS를 능가하지 못하면 이 Ablation 결과를 baseline 우월성의 근거로 사용하지 않는다.
 
-| 알고리즘 | HED-ODS BF1 | Full BF1 | Full − ODS [95% CI] | Wilcoxon p |
+| 알고리즘 | HED-ODS (τ=0.55) BF1 | Full BF1 | Full − ODS [95% CI] | Wilcoxon p |
 | --- | ---: | ---: | ---: | ---: |
-| DQN | 0.7551 | 0.7513 | -0.0038 [-0.0051, -0.0024] | <0.001 |
-| PPO | 0.7551 | 0.7522 | -0.0029 [-0.0031, -0.0027] | <0.001 |
+| DQN | 0.7542 | 0.7513 | -0.0029 [-0.0057, +0.0001] | <0.001 |
+| PPO | 0.7542 | 0.7522 | -0.0020 [-0.0038, -0.0001] | 0.004 |
 
 ## 3. 그림
 

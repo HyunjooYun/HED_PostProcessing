@@ -400,12 +400,12 @@ def build_report(
         lines += [md_table(["알고리즘", "조건", "평균 차이 [95% CI]", "d_z", "Wilcoxon p", "Holm p", "해석(Boundary F1)"], rows), ""]
 
     if ods_comparison is not None and not ods_comparison.empty:
-        lines += ["### Full vs. HED-ODS (참고)", "", "Full이 HED-ODS를 능가하지 못하면 이 Ablation 결과를 baseline 우월성의 근거로 사용하지 않는다.", ""]
+        lines += ["### Full vs. HED-ODS (참고)", "", "HED-ODS는 고정 임계값 0.55(공식 BSDS ODS 임계값, test GT로 선택한 benchmark reference)로 HED를 이진화한 값이며 같은 boundary F1 지표로 평가했다. Full이 HED-ODS를 능가하지 못하면 이 Ablation 결과를 baseline 우월성의 근거로 사용하지 않는다.", ""]
         rows = [
             [r["algorithm"].upper(), f"{r['mean_a']:.4f}", f"{r['mean_b']:.4f}", f"{r['mean_diff']:+.4f} [{r['ci95_low']:+.4f}, {r['ci95_high']:+.4f}]", fmt_p(r["wilcoxon_p"])]
             for _, r in ods_comparison.iterrows()
         ]
-        lines += [md_table(["알고리즘", "HED-ODS BF1", "Full BF1", "Full − ODS [95% CI]", "Wilcoxon p"], rows), ""]
+        lines += [md_table(["알고리즘", "HED-ODS (τ=0.55) BF1", "Full BF1", "Full − ODS [95% CI]", "Wilcoxon p"], rows), ""]
 
     lines += ["## 3. 그림", ""]
     captions = {
@@ -500,7 +500,7 @@ def main() -> None:
     parser.add_argument("--runs-dir", type=Path, default=PROJECT_ROOT / "runs" / "ablation")
     parser.add_argument("--output-dir", type=Path, default=None, help="Default: <runs-dir>/report")
     parser.add_argument("--inputs-dir", type=Path, default=PROJECT_ROOT / "inputs")
-    parser.add_argument("--ods-rows", type=Path, default=PROJECT_ROOT / "runs" / "ods_binary_maps" / "test" / "rows.csv")
+    parser.add_argument("--ods-rows", type=Path, default=PROJECT_ROOT / "runs" / "paper_recheck" / "hed_ods055" / "test_rows.csv")
     parser.add_argument("--split", default="test")
     parser.add_argument("--n-boot", type=int, default=10_000)
     parser.add_argument("--random-seed", type=int, default=0)

@@ -1,0 +1,5 @@
+method,peak_process_working_set_mib,peak_process_private_bytes_mib,inference_sampled_peak_working_set_mib,inference_sampled_peak_private_bytes_mib,peak_gpu_memory_mib
+HED-ODS,749.51,1495.76,749.51,1495.76,0.0
+HED-Otsu,752.35,1498.45,752.35,1498.45,0.0
+DQN,829.72,1609.73,829.72,1609.73,0.0
+PPO,831.49,1609.67,831.49,1609.67,0.0
