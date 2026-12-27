@@ -1,0 +1,29 @@
+{
+  "experiment": "HED-Val / HED-Fixed / HED-ODS",
+  "command": "scripts\\hed_val_baseline.py",
+  "git": {
+    "commit": "d43def2bd6ac2d8a041784cc2737d9841e06b973",
+    "code_dirty": true
+  },
+  "packages": {
+    "stable-baselines3": "2.8.0",
+    "torch": "2.11.0",
+    "numpy": "2.4.4",
+    "gymnasium": "1.2.3",
+    "Pillow": "12.2.0",
+    "scipy": "1.18.1",
+    "pandas": "3.0.2",
+    "matplotlib": "3.10.8"
+  },
+  "selected_threshold": 0.48,
+  "gt_map_accesses_during_test_inference": {
+    "HED-Val": 0,
+    "HED-Fixed": 0,
+    "HED-ODS": 0
+  },
+  "consistency_checks": {
+    "HED-ODS_max_abs_diff_vs_existing": 1.1102230246251565e-16,
+    "HED-Fixed_max_abs_diff_vs_existing": 1.1102230246251565e-16
+  },
+  "peak_memory_mb": 337.41015625
+}

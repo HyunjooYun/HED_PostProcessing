@@ -1,0 +1,22 @@
+{
+  "method": "HED-Val",
+  "selected_threshold": 0.48,
+  "val_mean_bf1": 0.7559757627939867,
+  "val_std_bf1": 0.09435567133669259,
+  "criterion": "arithmetic mean of per-image boundary-aware F1 on validation, maximum",
+  "tie_rule": "candidates within 1e-12 of the maximum; smallest threshold",
+  "tied_candidates": [
+    0.48
+  ],
+  "threshold_range": [
+    0.01,
+    0.99
+  ],
+  "step": 0.01,
+  "num_candidates": 99,
+  "validation_images": 100,
+  "validation_evaluations": 9900,
+  "boundary_tolerance": 2.8284271247461903,
+  "search_wall_seconds": 17.662475899793208,
+  "note": "Best value within the candidate set; continuous-space optimality is not guaranteed."
+}

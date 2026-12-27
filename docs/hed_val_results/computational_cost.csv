@@ -1,0 +1,10 @@
+method,latency_ms_mean,latency_ms_sd,pure_postprocess_ms_mean,pure_postprocess_ms_sd,throughput_images_per_s,peak_working_set_mib,one_off_cost_type,one_off_cost_seconds,rl_seed,checkpoint
+HED-Fixed,0.0904,0.0043,0.0904,0.0043,11061.79,394.32,none,0.0,,
+HED-ODS,0.0903,0.0054,0.0903,0.0054,11069.55,393.24,none,0.0,,
+HED-Val,0.0879,0.0054,0.0879,0.0054,11380.55,393.78,validation search,17.7,,
+HED-Otsu,0.8379,0.0663,0.8379,0.0663,1193.50,396.32,none,0.0,,
+HED-Val-Grid,5.5349,0.0839,5.5349,0.0839,180.67,396.44,validation search (parallel workers),648.5,,
+DQN-Full,212.8567,1.7918,192.4657,1.5964,4.70,474.98,training (mean over 5 seeds),8095.4,42,C:\02_Sogang\25_02 ReinforceLearning\HEDPostProcessing\runs\ablation\full\dqn\seed_42\best_model\best_model.zip
+DQN-Threshold Only,19.6546,0.2903,4.7314,0.0835,50.88,468.46,training (mean over 5 seeds),1360.3,42,C:\02_Sogang\25_02 ReinforceLearning\HEDPostProcessing\runs\ablation\threshold_only\dqn\seed_42\best_model\best_model.zip
+PPO-Full,204.3429,1.8332,184.1493,1.5322,4.89,477.06,training (mean over 5 seeds),7901.8,42,C:\02_Sogang\25_02 ReinforceLearning\HEDPostProcessing\runs\ablation\full\ppo\seed_42\best_model\best_model.zip
+PPO-Threshold Only,20.8044,0.1982,4.4956,0.0461,48.07,469.84,training (mean over 5 seeds),1428.2,42,C:\02_Sogang\25_02 ReinforceLearning\HEDPostProcessing\runs\ablation\threshold_only\ppo\seed_42\best_model\best_model.zip

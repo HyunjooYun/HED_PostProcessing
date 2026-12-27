@@ -135,6 +135,17 @@ During training, the best checkpoint is chosen by the validation final boundary-
 
 Models trained before the ablation support have no manifest and are treated as the `full` profile.
 
+## HED-Val / HED-Val-Grid baselines
+
+Static baselines selected on validation only (`docs/hed_val_results_ko.md`): `hed_val_baseline.py` (99 thresholds, HED-Val plus HED-Fixed 0.50 / HED-ODS 0.55 re-evaluation), `hed_val_grid.py` (exhaustive grid over all RL-producible parameter values), `benchmark_baselines.py` (latency / throughput / peak RAM, run alone) and `compare_baselines.py` (paired statistics, figures, report).
+
+```powershell
+& ".venv/Scripts/python.exe" .\scripts\hed_val_baseline.py
+& ".venv/Scripts/python.exe" .\scripts\hed_val_grid.py --workers 28
+& ".venv/Scripts/python.exe" .\scripts\benchmark_baselines.py
+& ".venv/Scripts/python.exe" .\scripts\compare_baselines.py
+```
+
 ## Verified smoke tests
 
 - Baseline evaluation on `val`

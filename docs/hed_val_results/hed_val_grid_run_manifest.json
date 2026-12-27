@@ -1,0 +1,18 @@
+{
+  "command": "scripts\\hed_val_grid.py --workers 28",
+  "git": {
+    "commit": "d43def2bd6ac2d8a041784cc2737d9841e06b973",
+    "code_dirty": true
+  },
+  "packages": {
+    "stable-baselines3": "2.8.0",
+    "torch": "2.11.0",
+    "numpy": "2.4.4",
+    "gymnasium": "1.2.3",
+    "Pillow": "12.2.0",
+    "scipy": "1.18.1",
+    "pandas": "3.0.2",
+    "matplotlib": "3.10.8"
+  },
+  "peak_memory_mb_main_process": 180.34375
+}
